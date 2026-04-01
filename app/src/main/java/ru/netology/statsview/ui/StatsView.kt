@@ -10,7 +10,6 @@ import android.view.View
 import androidx.core.content.withStyledAttributes
 import ru.netology.statsview.R
 import ru.netology.statsview.utils.AndroidUtils
-import java.util.Random
 import kotlin.math.min
 
 class StatsView @JvmOverloads constructor(
