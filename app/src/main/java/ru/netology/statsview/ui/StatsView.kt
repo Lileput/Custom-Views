@@ -1,5 +1,6 @@
 package ru.netology.statsview.ui
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -7,6 +8,7 @@ import android.graphics.PointF
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
+import android.view.animation.LinearInterpolator
 import androidx.core.content.withStyledAttributes
 import ru.netology.statsview.R
 import ru.netology.statsview.utils.AndroidUtils
@@ -27,6 +29,11 @@ class StatsView @JvmOverloads constructor(
     private var lineWidth = AndroidUtils.dp(context, 5)
     private var colors = emptyList<Int>()
 
+    private var currentRotation = 0f
+    private var currentProgress = 0f
+    private var progressAnimator: ValueAnimator? = null
+    private var rotationAnimator: ValueAnimator? = null
+
     init {
         context.withStyledAttributes(attributeSet, R.styleable.StatsView) {
             textSize = getDimension(R.styleable.StatsView_textSize, textSize)
@@ -45,7 +52,7 @@ class StatsView @JvmOverloads constructor(
         set(value) {
             rawData = value
             field = calculatePercentages(value)
-            invalidate()
+            startAnimation()
         }
 
     private fun calculatePercentages(values: List<Float>): List<Float> {
@@ -60,6 +67,7 @@ class StatsView @JvmOverloads constructor(
     private var radius = 0F
     private var center = PointF()
     private var oval = RectF()
+
     private val paint = Paint(
         Paint.ANTI_ALIAS_FLAG
     ).apply {
@@ -68,6 +76,7 @@ class StatsView @JvmOverloads constructor(
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
     }
+
     private val textPaint = Paint(
         Paint.ANTI_ALIAS_FLAG
     ).apply {
@@ -87,25 +96,41 @@ class StatsView @JvmOverloads constructor(
         )
     }
 
+    private fun startAnimation() {
+        progressAnimator?.cancel()
+        progressAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 2000
+            interpolator = LinearInterpolator()
+            addUpdateListener { animator ->
+                currentProgress = animator.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         if (data.isEmpty()) return
 
-        var startAngle = -90F
-        val firstColor = colors.getOrElse(0) { generateRandomColor() }
+        val rotationAngle = currentProgress * 360f
+        var startAngle = -90f + rotationAngle
 
         data.forEachIndexed { index, datum ->
-            val angle = datum * 360F
-            paint.color = colors.getOrElse(index) { generateRandomColor() }
+            val angle = datum * 360F * currentProgress
+            paint.color = colors.getOrNull(index) ?: generateRandomColor()
+
             canvas.drawArc(oval, startAngle, angle, false, paint)
-            startAngle += angle
+
+            startAngle += datum * 360F
         }
 
-        paint.color = firstColor
-        canvas.drawArc(oval, -90F, 0.1F, false, paint)
+        if (currentProgress >= 1f) {
+            paint.color = colors.getOrNull(0) ?: generateRandomColor()
+            canvas.drawArc(oval, -90f, 1f, false, paint)
+        }
 
-        val totalPercentage = data.sum() * 100
         canvas.drawText(
-            "%.2f%%".format(totalPercentage),
+            "%.2f%%".format(data.sum() * 100 * currentProgress),
             center.x,
             center.y + textPaint.textSize / 4,
             textPaint
